@@ -1,34 +1,38 @@
 {
-  "name": "agent-token-guard",
-  "version": "1.0.0",
-  "description": "Local token policy controls, MCP bridge, shadcn dashboard and harness-specific guards for Traycer coding agents.",
-  "type": "module",
-  "license": "MIT",
-  "bin": {
-    "agent-token-guard": "./bin/cli.mjs",
-    "agent-token-guard-mcp": "./bin/mcp.mjs"
-  },
-  "exports": {
-    ".": "./src/analyzer.mjs",
-    "./firewall": "./src/firewall-proxy.mjs",
-    "./installer": "./src/installer.mjs",
-    "./opencode-plugin": "./plugins/opencode-v2/index.js",
-    "./mcp": "./src/traycer-bridge.mjs"
-  },
-  "scripts": {
-    "status": "node ./bin/cli.mjs status",
-    "audit": "node ./bin/cli.mjs audit",
-    "proxy": "node ./bin/cli.mjs proxy",
-    "serve": "node ./bin/cli.mjs serve",
-    "test": "node --test ./test/*.test.mjs",
-    "build": "npm --prefix ui ci && npm --prefix ui run typecheck && npm --prefix ui run build",
-    "dev:ui": "npm --prefix ui run dev",
-    "mcp": "node bin/mcp.mjs",
-    "test:ui": "node --test test-ui/*.test.mjs",
-    "typecheck": "npm --prefix ui run typecheck"
-  },
-  "devDependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "playwright": "^1.65.1"
-  }
+	"name": "agent-token-guard",
+	"version": "1.0.0",
+	"description": "Local token policy controls, MCP bridge, shadcn dashboard and harness-specific guards for Traycer coding agents.",
+	"type": "module",
+	"license": "MIT",
+	"bin": {
+		"agent-token-guard": "./bin/cli.mjs",
+		"agent-token-guard-mcp": "./bin/mcp.mjs"
+	},
+	"exports": {
+		".": "./src/analyzer.mjs",
+		"./firewall": "./src/firewall-proxy.mjs",
+		"./installer": "./src/installer.mjs",
+		"./opencode-plugin": "./plugins/opencode-v2/index.js",
+		"./mcp": "./src/traycer-bridge.mjs"
+	},
+	"scripts": {
+		"status": "node ./bin/cli.mjs status",
+		"audit": "node ./bin/cli.mjs audit",
+		"proxy": "node ./bin/cli.mjs proxy",
+		"serve": "node ./bin/cli.mjs serve",
+		"test": "node --test ./test/*.test.mjs",
+		"build": "npm --prefix ui ci && npm --prefix ui run typecheck && npm --prefix ui run build",
+		"dev:ui": "npm --prefix ui run dev",
+		"mcp": "node bin/mcp.mjs",
+		"test:ui": "node --test test-ui/*.test.mjs",
+		"typecheck": "npm --prefix ui run typecheck",
+		"qlty": "qlty check",
+		"qlty:all": "qlty check --all --no-fix --no-progress",
+		"qlty:fmt": "qlty fmt --all --no-progress",
+		"qlty:smells": "qlty smells --all"
+	},
+	"devDependencies": {
+		"@modelcontextprotocol/sdk": "^1.32.2",
+		"playwright": "^1.65.1"
+	}
 }

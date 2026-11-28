@@ -15,7 +15,7 @@ npm run build
 npm run serve
 ```
 
-Open http://127.0.0.1:4319, including in Traycer's browser tile. The server binds
+Open <http://127.0.0.1:4319>, including in Traycer's browser tile. The server binds
 only to loopback. Controls read and update
 `~/.config/opencode/token-guard-flags.json`; adapters reread it on each hook.
 Use `TOKEN_GUARD_FLAGS_PATH` to select another file.
@@ -80,11 +80,15 @@ behavior and may affect task quality. No token-savings estimate is invented.
 
 ```sh
 npm test
+npm run qlty:all
 npm run typecheck
 npm run test:ui
 npm --prefix ui run build
 npm run dev:ui
 ```
+
+Run `npm run qlty:all` to run repository quality checks, `npm run qlty:fmt` to
+format code, and `npm run qlty:smells` for complexity analysis.
 
 The suite covers API validation and persistence, localhost restrictions, bounded
 telemetry reads, adapter behavior, HTTP proxy fixtures and the MCP protocol.
