@@ -600,7 +600,7 @@ mod tests {
             "tool_input": { "agentId": "agent-123" }
         });
 
-        let res = execute_hook(payload);
+        let res = execute_hook(payload.clone());
         assert_eq!(res.exit_code, 2);
         assert!(res.stderr.contains("Blocked by agent-token-guard (blockTranscriptPulls=true)"));
 

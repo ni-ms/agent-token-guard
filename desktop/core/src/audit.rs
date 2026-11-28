@@ -483,20 +483,19 @@ pub fn analyze_open_code_traces(home: &Path) -> OpenCodeSummary {
             }
         }
 
-        if let Ok(mut stmt) = conn.prepare("SELECT type, count(*) as cnt FROM session_message GROUP BY type;") {
-            let row_iter = stmt.query_map([], |row| {
+        let type_rows = conn.prepare("SELECT type, count(*) as cnt FROM session_message GROUP BY type;").ok().and_then(|mut stmt| {
+            stmt.query_map([], |row| {
                 let typ: String = row.get(0).unwrap_or_default();
                 let cnt: i64 = row.get(1).unwrap_or(0);
                 Ok((typ, cnt))
-            });
-            if let Ok(rows) = row_iter {
-                for item in rows.flatten() {
-                    let (typ, cnt) = item;
-                    *message_types.entry(typ.clone()).or_insert(0) += cnt;
-                    if typ == "compaction" {
-                        compaction_count += cnt;
-                    }
-                }
+            })
+            .ok()
+            .map(|rows| rows.flatten().collect::<Vec<_>>())
+        });
+        for (typ, cnt) in type_rows.unwrap_or_default() {
+            *message_types.entry(typ.clone()).or_insert(0) += cnt;
+            if typ == "compaction" {
+                compaction_count += cnt;
             }
         }
     }
