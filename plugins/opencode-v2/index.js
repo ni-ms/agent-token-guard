@@ -189,6 +189,7 @@ export default {
 				event: "request.blocked",
 				kind: "title",
 				sessionID: event.sessionID,
+				tokensSaved: 600,
 				model: event.model ?? null,
 				reason: "Short-circuited by blockTitleGeneration flag",
 			});
@@ -207,6 +208,7 @@ export default {
 					event: "request.blocked",
 					kind: "compaction",
 					sessionID: event.sessionID,
+					tokensSaved: 8000,
 					model: event.model ?? null,
 					reason: "Short-circuited by skipCompactionLlm flag",
 				});
@@ -295,6 +297,7 @@ export default {
 							originalChars: msg.length,
 							originalLines: lines.length,
 							newChars: compactMessage.length,
+							tokensSaved: Math.max(0, Math.round((msg.length - compactMessage.length) / 4)),
 							spillFile,
 						});
 					}
@@ -318,6 +321,7 @@ export default {
 							tool: toolName,
 							originalEffort,
 							enforcedEffort: "medium",
+							tokensSaved: 6000,
 						});
 					}
 				}
@@ -333,6 +337,7 @@ export default {
 						event: "tool.blocked",
 						tool: toolName,
 						agentId: input.agentId || null,
+						tokensSaved: 15000,
 						reason: "Blocked full transcript context dump",
 					});
 					throw new Error(

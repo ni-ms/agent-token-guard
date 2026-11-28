@@ -1,9 +1,11 @@
 import type {
+	EventsResponse,
 	Flags,
 	FlagsResponse,
 	IntegrationsResponse,
-	EventsResponse,
 	ReportResponse,
+	SavingsRange,
+	SavingsResponse,
 } from "@/types/api";
 
 export async function fetchFlags(): Promise<FlagsResponse> {
@@ -51,6 +53,16 @@ export async function fetchReport(): Promise<ReportResponse> {
 	const res = await fetch("/api/report");
 	if (!res.ok) {
 		throw new Error(`Failed to load full trace report: HTTP ${res.status}`);
+	}
+	return res.json();
+}
+
+export async function fetchSavings(
+	range: SavingsRange = "30d",
+): Promise<SavingsResponse> {
+	const res = await fetch(`/api/savings?range=${range}`);
+	if (!res.ok) {
+		throw new Error(`Failed to load savings: HTTP ${res.status}`);
 	}
 	return res.json();
 }

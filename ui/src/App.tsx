@@ -1,35 +1,27 @@
+import { AlertTriangle, CheckCircle2, RefreshCw, Shield } from "lucide-react";
 import * as React from "react";
-import type { Flags, Integration, GuardEvent } from "@/types/api";
-import {
-	fetchFlags,
-	updateFlags,
-	fetchIntegrations,
-	fetchEvents,
-} from "@/lib/api";
-import { HarnessCoverage } from "@/components/HarnessCoverage";
-import { GuardSwitches } from "@/components/GuardSwitches";
-import { NumericLimits } from "@/components/NumericLimits";
 import { ActivityLog } from "@/components/ActivityLog";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { HarnessCoverage } from "@/components/HarnessCoverage";
+import { Overview } from "@/components/Overview";
+import { Policies } from "@/components/Policies";
 import { ReportModal } from "@/components/ReportModal";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import {
-	Shield,
-	RefreshCw,
-	AlertTriangle,
-	CheckCircle2,
-	Database,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+	fetchEvents,
+	fetchFlags,
+	fetchIntegrations,
+	fetchSavings,
+	updateFlags,
+} from "@/lib/api";
+import type { Flags, GuardEvent, Integration } from "@/types/api";
 
 export function App() {
 	const saveInFlight = React.useRef(false);
 	const [saving, setSaving] = React.useState(false);
 	const [flags, setFlags] = React.useState<Flags | null>(null);
-	const [descriptions, setDescriptions] = React.useState<
-		Record<string, string>
-	>({});
 	const [warning, setWarning] = React.useState<string | null>(null);
 	const [integrations, setIntegrations] = React.useState<Integration[]>([]);
 	const [flagsPath, setFlagsPath] = React.useState<string>("");
@@ -37,6 +29,11 @@ export function App() {
 	const [loading, setLoading] = React.useState(true);
 	const [refreshing, setRefreshing] = React.useState(false);
 	const [error, setError] = React.useState<string | null>(null);
+	const [tab, setTab] = React.useState("overview");
+	const [refreshKey, setRefreshKey] = React.useState(0);
+	const [savedByGuard, setSavedByGuard] = React.useState<
+		Record<string, number>
+	>({});
 	const [toastMessage, setToastMessage] = React.useState<string | null>(null);
 
 	const showToast = React.useCallback((msg: string) => {
@@ -51,19 +48,32 @@ export function App() {
 			setError(null);
 
 			try {
-				const [flagsRes, intRes, eventsRes] = await Promise.all([
+				const [flagsRes, intRes, eventsRes, savingsRes] = await Promise.all([
 					fetchFlags(),
 					fetchIntegrations(),
 					fetchEvents(),
+					fetchSavings("all").catch(() => null),
 				]);
+				if (savingsRes) {
+					const map: Record<string, number> = {};
+					for (const g of savingsRes.byGuard) {
+						// Subagent model downgrades are part of the reasoning/subagent guard.
+						const key =
+							g.guard === "enforcedSubagentModel"
+								? "clampReasoningEffort"
+								: g.guard;
+						map[key] = (map[key] || 0) + g.usd;
+					}
+					setSavedByGuard(map);
+				}
+				setRefreshKey((k) => k + 1);
 
 				setFlags(flagsRes.flags);
-				setDescriptions(flagsRes.descriptions);
 				setWarning(flagsRes.warning || null);
 				setIntegrations(intRes.integrations);
 				setFlagsPath(intRes.flagsPath);
 				setEvents(eventsRes.events);
-				if (isManualRefresh) showToast("Dashboard telemetry refreshed");
+				if (isManualRefresh) showToast("Dashboard refreshed");
 			} catch (err: unknown) {
 				setError(
 					err instanceof Error ? err.message : "Failed to load dashboard data",
@@ -93,7 +103,7 @@ export function App() {
 		try {
 			const updated = await updateFlags({ [flagKey]: newValue });
 			setFlags(updated.flags);
-			showToast(`Updated ${flagKey} -> ${newValue ? "ENABLED" : "DISABLED"}`);
+			showToast(`${newValue ? "Turned on" : "Turned off"}: ${flagKey}`);
 		} catch (err: unknown) {
 			// Rollback
 			setFlags(prevFlags);
@@ -116,7 +126,7 @@ export function App() {
 		try {
 			const updated = await updateFlags(partial);
 			setFlags(updated.flags);
-			showToast("Updated limit thresholds");
+			showToast("Policy saved");
 		} catch (err: unknown) {
 			setFlags(prevFlags);
 			throw err;
@@ -138,7 +148,7 @@ export function App() {
 						<div className="min-w-0">
 							<div className="flex items-center gap-1.5 sm:gap-2">
 								<span className="font-semibold text-sm sm:text-base leading-none tracking-tight truncate">
-									agent-token-guard
+									Token Guard
 								</span>
 								<Badge
 									variant="outline"
@@ -148,12 +158,26 @@ export function App() {
 								</Badge>
 							</div>
 							<p className="text-xs text-muted-foreground hidden sm:block mt-1">
-								Local token policy controls & multi-harness LLM firewall
+								See what your agents save, and control what they spend
 							</p>
 						</div>
 					</div>
 
 					<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+						{integrations.length > 0 && (
+							<Badge
+								variant="outline"
+								className="hidden md:inline-flex font-normal"
+							>
+								Protecting{" "}
+								{
+									integrations.filter((i) =>
+										["configured", "partial"].includes(i.status),
+									).length
+								}{" "}
+								of {integrations.length} harnesses
+							</Badge>
+						)}
 						<ReportModal />
 						<Button
 							variant="outline"
@@ -220,19 +244,6 @@ export function App() {
 					</div>
 				)}
 
-				{/* Flags Path Bar */}
-				{flagsPath && (
-					<div className="flex items-center justify-between text-xs text-muted-foreground font-mono bg-muted/30 px-3.5 py-2 rounded-lg border">
-						<div className="flex items-center gap-2 truncate">
-							<Database className="h-3.5 w-3.5 shrink-0" />
-							<span>Store: {flagsPath}</span>
-						</div>
-						<span className="hidden sm:inline text-xs text-muted-foreground">
-							Policies reload when adapter hooks run
-						</span>
-					</div>
-				)}
-
 				{/* Main Content Tabs */}
 				{loading && !flags ? (
 					<div className="flex flex-col items-center justify-center py-24 gap-3 text-muted-foreground">
@@ -242,50 +253,42 @@ export function App() {
 						</span>
 					</div>
 				) : (
-					<Tabs defaultValue="overview" className="space-y-6">
-						<TabsList className="grid grid-cols-3 max-w-md">
-							<TabsTrigger value="overview">Harness Coverage</TabsTrigger>
-							<TabsTrigger value="switches">Guard Policies</TabsTrigger>
-							<TabsTrigger value="activity">
-								Audit Log ({events.length})
-							</TabsTrigger>
+					<Tabs value={tab} onValueChange={setTab} className="space-y-6">
+						<TabsList className="grid w-full grid-cols-4 sm:inline-grid sm:w-auto">
+							<TabsTrigger value="overview">Overview</TabsTrigger>
+							<TabsTrigger value="policies">Policies</TabsTrigger>
+							<TabsTrigger value="harnesses">Harnesses</TabsTrigger>
+							<TabsTrigger value="activity">Activity</TabsTrigger>
 						</TabsList>
 
-						{/* TAB 1: OVERVIEW */}
-						<TabsContent value="overview" className="space-y-6">
-							<HarnessCoverage
+						<TabsContent value="overview">
+							<Overview
+								flags={flags}
 								integrations={integrations}
-								flagsPath={flagsPath}
+								refreshKey={refreshKey}
+								onNavigate={setTab}
 							/>
+						</TabsContent>
+
+						<TabsContent value="policies">
 							{flags && (
-								<NumericLimits
+								<Policies
 									flags={flags}
-									onSave={handleSaveNumeric}
 									disabled={saving}
+									savedByGuard={savedByGuard}
+									onToggle={handleToggleFlag}
+									onSave={handleSaveNumeric}
 								/>
 							)}
 						</TabsContent>
 
-						{/* TAB 2: SWITCHES & LIMITS */}
-						<TabsContent value="switches" className="space-y-6">
-							{flags && (
-								<>
-									<GuardSwitches
-										flags={flags}
-										descriptions={descriptions}
-										onToggle={handleToggleFlag}
-										disabled={saving}
-									/>
-									<NumericLimits
-										flags={flags}
-										onSave={handleSaveNumeric}
-										disabled={saving}
-									/>
-								</>
-							)}
+						<TabsContent value="harnesses">
+							<HarnessCoverage
+								integrations={integrations}
+								flagsPath={flagsPath}
+							/>
 						</TabsContent>
 
-						{/* TAB 3: AUDIT LOG */}
 						<TabsContent value="activity">
 							<ActivityLog
 								events={events}
@@ -299,7 +302,9 @@ export function App() {
 
 			{/* Footer */}
 			<footer className="border-t py-6 text-center text-xs text-muted-foreground mt-auto">
-				<p>agent-token-guard • Local policy controls</p>
+				<p className="font-mono break-all px-4">
+					{flagsPath ? `Settings file: ${flagsPath}` : "agent-token-guard"}
+				</p>
 			</footer>
 		</div>
 	);

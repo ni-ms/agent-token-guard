@@ -111,3 +111,37 @@ export interface ReportResponse {
 		allFindings: TraceAuditFinding[];
 	};
 }
+
+export type SavingsRange = "7d" | "30d" | "90d" | "all";
+
+export interface SavingsDay {
+	date: string;
+	tokens: number;
+	usd: number;
+	count: number;
+	cumulativeTokens: number;
+	cumulativeUsd: number;
+}
+
+export interface SavingsResponse {
+	range: SavingsRange;
+	estimated: boolean;
+	prices: Record<string, number>;
+	totals: { tokens: number; usd: number; events: number };
+	daily: SavingsDay[];
+	byGuard: Array<{
+		guard: string;
+		label: string;
+		tokens: number;
+		usd: number;
+		count: number;
+	}>;
+	recent: Array<{
+		timestamp: string;
+		source: string;
+		guard: string;
+		summary: string;
+		tokens: number;
+		usd: number;
+	}>;
+}

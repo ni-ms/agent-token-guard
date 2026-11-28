@@ -3,15 +3,15 @@
 // so changes take effect immediately across Traycer, OpenCode V2, Claude Code, and the Firewall Proxy
 // with zero process restarts.
 
+import { randomUUID } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
 	readFileSync,
-	writeFileSync,
 	renameSync,
 	rmSync,
+	writeFileSync,
 } from "node:fs";
-import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 

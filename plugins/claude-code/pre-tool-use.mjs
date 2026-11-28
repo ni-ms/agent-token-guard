@@ -105,6 +105,8 @@ if (flags.blockBuiltInWebFetch && toolName === "WebFetch") {
 		event: "pre_tool_use.blocked",
 		tool: "WebFetch",
 		url: toolInput.url || null,
+		tokensSaved: 3000,
+		savingsModel: "haiku",
 		reason: "Blocked hidden agent:builtin:web-fetch LLM summarization call",
 	});
 	process.stderr.write(
@@ -124,6 +126,7 @@ if (
 		event: "pre_tool_use.blocked",
 		tool: toolName,
 		agentId: toolInput.agentId || null,
+		tokensSaved: 15000,
 		reason: "Blocked full peer transcript pull into parent context window",
 	});
 	process.stderr.write(
@@ -223,6 +226,7 @@ if (
 			originalChars: msg.length,
 			originalLines: lines.length,
 			newChars: compactMessage.length,
+			tokensSaved: Math.max(0, Math.round((msg.length - compactMessage.length) / 4)),
 			spillFile,
 		});
 

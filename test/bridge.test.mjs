@@ -1,18 +1,18 @@
-import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import {
+	existsSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
-	existsSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import readline from "node:readline";
-import { handleJsonRpcMessage } from "../src/traycer-bridge.mjs";
+import test from "node:test";
 import { DEFAULT_FLAGS } from "../src/flags.mjs";
+import { handleJsonRpcMessage } from "../src/traycer-bridge.mjs";
 
 test("MCP server: unit tests for tool calls, validation, and JSON-RPC dispatch", () => {
 	const tmpDir = mkdtempSync(join(tmpdir(), "tg-bridge-unit-"));

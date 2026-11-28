@@ -13,8 +13,8 @@ import test from "node:test";
 import opencodePlugin from "../plugins/opencode-v2/index.js";
 import { runFullTraceAudit } from "../src/analyzer.mjs";
 import { createFirewallProxy } from "../src/firewall-proxy.mjs";
-import { verifyInstalledOverrides } from "../src/installer.mjs";
 import { saveFlags } from "../src/flags.mjs";
+import { verifyInstalledOverrides } from "../src/installer.mjs";
 import { createDashboardServer } from "../src/web-server.mjs";
 
 test("1. Local configuration and historical runtime evidence checks pass", () => {
