@@ -1,6 +1,6 @@
 # Ticket A: port the dashboard API to Rust (crate desktop/core)
 
-Repo root: /Users/nikms/.traycer/worktrees/ni-ms__agent-token-guard/traycer-witty-rabbit-b0c10b384fe4
+Repo root: /Volumes/SanDisk/Projects/agent-token-guard
 Always: export CARGO_TARGET_DIR=/Volumes/SanDisk/cargo-target/token-guard  (internal disk is nearly full)
 Build/test only your crate: cargo test -p token-guard-core  (run from desktop/)
 
