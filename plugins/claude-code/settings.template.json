@@ -1,0 +1,23 @@
+{
+  "env": {
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "DISABLE_NON_ESSENTIAL_MODEL_CALLS": "1",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
+    "CLAUDE_CODE_DISABLE_TERMINAL_TITLE": "1",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-haiku-5-5",
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "95"
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "WebFetch|Agent|Task|traycer_send_message|mcp__.*traycer_send_message|traycer_get_transcript|mcp__.*traycer_get_transcript",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/node /Users/nikms/.claude/hooks/pre-tool-use.mjs"
+          }
+        ]
+      }
+    ]
+  }
+}

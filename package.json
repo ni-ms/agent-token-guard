@@ -1,0 +1,23 @@
+{
+  "name": "agent-token-guard",
+  "version": "1.0.0",
+  "description": "Multi-harness trace analyzer, auxiliary LLM call blocker plugin (OpenCode V2 / Traycer / Claude Code / Codex), and local HTTP LLM firewall proxy.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "agent-token-guard": "./bin/cli.mjs"
+  },
+  "exports": {
+    ".": "./src/analyzer.mjs",
+    "./firewall": "./src/firewall-proxy.mjs",
+    "./installer": "./src/installer.mjs",
+    "./opencode-plugin": "./plugins/opencode-v2/index.js"
+  },
+  "scripts": {
+    "status": "node ./bin/cli.mjs status",
+    "audit": "node ./bin/cli.mjs audit",
+    "proxy": "node ./bin/cli.mjs proxy",
+    "serve": "node ./bin/cli.mjs serve",
+    "test": "node --test ./test/verify.test.mjs"
+  }
+}
