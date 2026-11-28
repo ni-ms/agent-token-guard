@@ -44,14 +44,18 @@ fn main() {
 
             let mut url = format!("http://{addr}/");
             if unclean {
-                // Shown by the UI's warning banner; harmless if ignored.
                 url.push_str("?recovered=1");
             }
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse()?))
+            eprintln!("Token Guard: serving UI at {url}");
+            let win = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse()?))
                 .title("Token Guard — guards on")
                 .inner_size(1280.0, 860.0)
                 .min_inner_size(400.0, 600.0)
+                .visible(true)
+                .focused(true)
                 .build()?;
+            #[cfg(debug_assertions)]
+            win.open_devtools();
             Ok(())
         })
         .build(tauri::generate_context!())
