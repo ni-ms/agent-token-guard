@@ -1,0 +1,12 @@
+[package]
+name = "token-guard-hook"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "token-guard-hook"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
