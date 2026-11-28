@@ -39,7 +39,18 @@ const DEFAULT_FLAGS = {
 function loadFlags() {
   if (!existsSync(FLAGS_PATH)) return { ...DEFAULT_FLAGS };
   try {
-    return { ...DEFAULT_FLAGS, ...JSON.parse(readFileSync(FLAGS_PATH, "utf8")) };
+    const stored = JSON.parse(readFileSync(FLAGS_PATH, "utf8"));
+    const flags = { ...DEFAULT_FLAGS };
+    if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+      const ranges = { maxA2aChars: [100, 100000], maxA2aLines: [1, 1000], maxSubagentTurns: [1, 1000] };
+      for (const [key, value] of Object.entries(stored)) {
+        if (!Object.hasOwn(DEFAULT_FLAGS, key) || typeof value !== typeof DEFAULT_FLAGS[key]) continue;
+        if (ranges[key] && (!Number.isInteger(value) || value < ranges[key][0] || value > ranges[key][1])) continue;
+        if (key === "enforcedSubagentModel" && !["haiku", "sonnet", "opus"].includes(value)) continue;
+        flags[key] = value;
+      }
+    }
+    return flags;
   } catch {
     return { ...DEFAULT_FLAGS };
   }

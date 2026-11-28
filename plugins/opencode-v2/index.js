@@ -9,6 +9,8 @@ import {
   mkdirSync,
   readFileSync,
   writeFileSync,
+  renameSync,
+  rmSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -57,29 +59,47 @@ function loadLiveFlags(flagsPath, pluginOptions = {}) {
   let fileFlags = {};
   if (flagsPath && existsSync(flagsPath)) {
     try {
-      fileFlags = JSON.parse(readFileSync(flagsPath, "utf8"));
+      const stored = JSON.parse(readFileSync(flagsPath, "utf8"));
+      if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+        for (const [key, value] of Object.entries(stored)) {
+          if (!Object.hasOwn(DEFAULT_FLAGS, key) || typeof value !== typeof DEFAULT_FLAGS[key]) continue;
+          const ranges = { maxOutputTokens: [256, 262144], maxA2aChars: [100, 100000], maxA2aLines: [1, 1000], maxSubagentTurns: [1, 1000] };
+          if (ranges[key] && (!Number.isInteger(value) || value < ranges[key][0] || value > ranges[key][1])) continue;
+          if (key === "enforcedSubagentModel" && !["haiku", "sonnet", "opus"].includes(value)) continue;
+          fileFlags[key] = value;
+        }
+      }
     } catch {
       // ignore parse errors
     }
   }
   return {
     ...DEFAULT_FLAGS,
-    ...fileFlags,
     ...(pluginOptions.skipCompactionLlm !== undefined
       ? { skipCompactionLlm: Boolean(pluginOptions.skipCompactionLlm) }
       : {}),
     ...(pluginOptions.maxOutputTokens !== undefined
       ? { maxOutputTokens: Number(pluginOptions.maxOutputTokens) }
       : {}),
+    ...fileFlags,
   };
 }
 
 function saveLiveFlags(flagsPath, updates) {
-  const current = loadLiveFlags(flagsPath);
-  const next = { ...current, ...updates };
   mkdirSync(dirname(flagsPath), { recursive: true });
-  writeFileSync(flagsPath, JSON.stringify(next, null, 2) + "\n", "utf8");
-  return next;
+  const lockPath = `${flagsPath}.lock`;
+  try { writeFileSync(lockPath, String(process.pid), { flag: "wx", mode: 0o600 }); }
+  catch (err) {
+    if (err.code === "EEXIST") throw new Error("Token Guard policy is busy; retry the update.");
+    throw err;
+  }
+  const temporary = `${flagsPath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    const next = { ...loadLiveFlags(flagsPath), ...updates };
+    writeFileSync(temporary, JSON.stringify(next, null, 2) + "\n", { mode: 0o600 });
+    renameSync(temporary, flagsPath);
+    return next;
+  } finally { rmSync(temporary, { force: true }); rmSync(lockPath, { force: true }); }
 }
 
 function recordAuditEvent(logPath, entry) {
@@ -337,7 +357,7 @@ export default {
                   blockTranscriptPulls: true,
                   blockBuiltInWebFetch: true,
                 });
-              } else if (target in DEFAULT_FLAGS) {
+              } else if (Object.hasOwn(DEFAULT_FLAGS, target) && typeof DEFAULT_FLAGS[target] === "boolean") {
                 currentFlags = saveLiveFlags(flagsPath, { [target]: true });
               }
             } else if (action === "disable" && target) {
@@ -352,7 +372,7 @@ export default {
                   blockTranscriptPulls: false,
                   blockBuiltInWebFetch: false,
                 });
-              } else if (target in DEFAULT_FLAGS) {
+              } else if (Object.hasOwn(DEFAULT_FLAGS, target) && typeof DEFAULT_FLAGS[target] === "boolean") {
                 currentFlags = saveLiveFlags(flagsPath, { [target]: false });
               }
             } else if (action === "skip-compaction") {

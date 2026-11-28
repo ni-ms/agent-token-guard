@@ -3,7 +3,8 @@
 // so changes take effect immediately across Traycer, OpenCode V2, Claude Code, and the Firewall Proxy
 // with zero process restarts.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -49,25 +50,76 @@ export const FLAG_DESCRIPTIONS = {
     "Block Claude Code built-in WebFetch (which spawns a hidden Haiku summarization call)",
 };
 
-export function loadFlags(flagsPath = process.env.TOKEN_GUARD_FLAGS_PATH || DEFAULT_FLAGS_PATH) {
-  if (!existsSync(flagsPath)) {
-    return { ...DEFAULT_FLAGS };
-  }
+export function readFlagState(flagsPath = process.env.TOKEN_GUARD_FLAGS_PATH || DEFAULT_FLAGS_PATH) {
+  const flags = { ...DEFAULT_FLAGS };
+  if (!existsSync(flagsPath)) return { flags, warning: null };
   try {
     const raw = JSON.parse(readFileSync(flagsPath, "utf8"));
-    return { ...DEFAULT_FLAGS, ...raw };
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new TypeError("Expected a JSON object");
+    const rejected = [];
+    for (const [key, value] of Object.entries(raw)) {
+      try { validateFlags({ [key]: value }); flags[key] = value; }
+      catch { rejected.push(key); }
+    }
+    return { flags, warning: rejected.length ? "Invalid or unknown stored policy values were ignored; defaults are shown for invalid values." : null };
   } catch {
-    return { ...DEFAULT_FLAGS };
+    return { flags, warning: "Policy file could not be read. Default values are shown." };
   }
+}
+
+export function loadFlags(flagsPath) { return readFlagState(flagsPath).flags; }
+
+export function validateFlags(partial) {
+  if (!partial || typeof partial !== "object" || Array.isArray(partial)) {
+    throw new TypeError("Flags must be a JSON object");
+  }
+  const ranges = {
+    maxOutputTokens: [256, 262144], maxA2aChars: [100, 100000],
+    maxA2aLines: [1, 1000], maxSubagentTurns: [1, 1000],
+  };
+  for (const [key, value] of Object.entries(partial)) {
+    if (!Object.hasOwn(DEFAULT_FLAGS, key)) throw new TypeError(`Unknown flag: ${key}`);
+    if (typeof DEFAULT_FLAGS[key] === "boolean" && typeof value !== "boolean") {
+      throw new TypeError(`${key} must be a boolean`);
+    }
+    if (ranges[key]) {
+      const [min, max] = ranges[key];
+      if (!Number.isInteger(value) || value < min || value > max) {
+        throw new TypeError(`${key} must be an integer from ${min} to ${max}`);
+      }
+    }
+    if (key === "enforcedSubagentModel" && !["haiku", "sonnet", "opus"].includes(value)) {
+      throw new TypeError("enforcedSubagentModel must be haiku, sonnet, or opus");
+    }
+  }
+  return partial;
 }
 
 export function saveFlags(
   partialFlags,
   flagsPath = process.env.TOKEN_GUARD_FLAGS_PATH || DEFAULT_FLAGS_PATH
 ) {
-  const current = loadFlags(flagsPath);
-  const updated = { ...current, ...partialFlags };
+  validateFlags(partialFlags);
   mkdirSync(dirname(flagsPath), { recursive: true });
-  writeFileSync(flagsPath, JSON.stringify(updated, null, 2) + "\n", "utf8");
-  return updated;
+  const lockPath = `${flagsPath}.lock`;
+  try {
+    writeFileSync(lockPath, String(process.pid), { flag: "wx", mode: 0o600 });
+  } catch (cause) {
+    if (cause.code !== "EEXIST") throw cause;
+    // Never silently overwrite another process's independent policy update.
+    const error = new Error("Policy is being updated by another process. Retry the save; remove a stale .lock file only after confirming its writer stopped.");
+    error.code = "TOKEN_GUARD_BUSY";
+    throw error;
+  }
+  const temporary = `${flagsPath}.${randomUUID()}.tmp`;
+  try {
+    const updated = { ...loadFlags(flagsPath), ...partialFlags };
+    validateFlags(updated);
+    writeFileSync(temporary, JSON.stringify(updated, null, 2) + "\n", { mode: 0o600 });
+    renameSync(temporary, flagsPath);
+    return updated;
+  } finally {
+    rmSync(temporary, { force: true });
+    rmSync(lockPath, { force: true });
+  }
 }

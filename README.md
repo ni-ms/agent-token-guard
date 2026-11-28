@@ -1,75 +1,96 @@
-# agent-token-guard
+# Agent Token Guard
 
-Zero-dependency trace analyzer, auxiliary LLM request blocker plugin, and local HTTP LLM Firewall Proxy for **Traycer**, **Claude Code**, **OpenCode V2**, and **Codex**.
+Local controls and telemetry for coding-agent token policies, with a React +
+shadcn/ui dashboard, OpenCode V2 plugin, Claude Code tool hook, and MCP control
+bridge. Enforcement is harness-specific; the dashboard reports coverage and
+limitations instead of claiming every chat is protected.
 
-## What It Blocks & Optimizes
+## Dashboard
 
-1. **Claude Code (`~/.claude/settings.json` + `PreToolUse` Hook)**
-   - Blocks non-essential background model calls (`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_NON_ESSENTIAL_MODEL_CALLS=1`)
-   - Disables post-turn prompt-suggestion LLM calls (`CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false`)
-   - Disables Haiku terminal title generation (`CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`)
-   - Prevents default-launched subagents (`launchedWithDefaults: true`) from inheriting Opus (`CLAUDE_CODE_SUBAGENT_MODEL=claude-haiku-5-5`)
-   - Blocks built-in `WebFetch` (`agent:builtin:web-fetch` hidden summarization LLM calls) via a `PreToolUse` hook
+Requires Node.js 20.19+ (or 22.12+) and npm.
 
-2. **OpenCode V2 & Traycer (`~/.config/opencode/opencode.jsonc` + Server Plugin)**
-   - Disables predictive background compaction (`compaction.background: false`, which otherwise starts summarizing 60,000 tokens before the context limit)
-   - Routes maintenance agents (`title`, `compaction`, `summary`) to a free model (`opencode/big-pickle`)
-   - Short-circuits `title` (and optionally `compaction`) hooks inside the OpenCode V2 server so **0 network tokens** are dispatched
-   - Logs all blocked/dispatched requests by `kind` (`primary`, `title`, `compaction`, `generate`) to `~/.config/opencode/token-guard-events.jsonl` and registers `/token-guard` in the OpenCode V2 command API
-
-3. **Traycer Multi-Agent (A2A) & Global Instruction Discipline**
-   - Caps child handoff replies at `<=5` lines (status, file/artifact paths, check pass/fail, blockers) so verbose summaries never enter and compound inside the parent agent's prompt cache
-
-4. **Local HTTP LLM Firewall Proxy (`agent-token-guard proxy`)**
-   - Wire-level proxy for `ANTHROPIC_BASE_URL` / OpenAI-compatible `baseURL` that pattern-matches title generation, prompt suggestion, and web-fetch summarization prompts and returns an instant synthetic `200 OK` (`0` upstream tokens billed).
-
-## CLI Usage
-
-```bash
-# Verify all installed overrides & live server plugins
-npm run status
-
-# Run full trace audit across ~/.claude/projects, OpenCode SQLite DBs, and ~/.codex/sessions
-npm run audit
-
-# Run the automated end-to-end verification test suite
-npm test
-
-# Start the local Web Dashboard on http://127.0.0.1:4319
+```sh
+npm ci
+npm run build
 npm run serve
-
-# Start the local HTTP LLM Firewall Proxy on http://127.0.0.1:4318
-npm run proxy
 ```
 
-## Traycer chat command availability
+Open http://127.0.0.1:4319, including in Traycer's browser tile. The server binds
+only to loopback. Controls read and update
+`~/.config/opencode/token-guard-flags.json`; adapters reread it on each hook.
+Use `TOKEN_GUARD_FLAGS_PATH` to select another file.
 
-`/token-guard` is registered by the **OpenCode V2 server plugin**. It is not
-installed as a universal Traycer slash command. Registration in OpenCode's
-`/api/command` response does not establish that Traycer's chat composer routes
-that command. Claude Code and Codex chats do not inherit OpenCode commands.
-If a chat says the command is unavailable, use the terminal CLI or dashboard.
-Sending the same slash text to the model again does not install a command.
+The dashboard shows configured adapters, historical audit events, guard switches,
+and thresholds. A successful save confirms the policy file was written, not that
+an arbitrary active chat loaded the adapter. Static OpenCode startup options are
+fallbacks: saved flag values take precedence.
 
-From this repository, run these in a terminal (or ask an agent with shell access
-to run them):
+## Traycer integration
 
-```bash
-# Read the shared flag values without changing them
+See [integration setup and boundaries](docs/traycer-integration.md). The MCP
+bridge lets compatible chats inspect coverage, read flags/events and update
+validated policies through tools. It does not intercept other MCP servers.
+
+```sh
+npm run mcp
+```
+
+MCP uses stdin/stdout for protocol messages. Configure it as a subprocess in the
+MCP client; do not type the protocol into a terminal.
+
+`/token-guard` is registered in the OpenCode V2 command API only. It is **not a
+universal Traycer slash command**, and registration does not establish Traycer
+composer support. Use the dashboard, MCP tools, or terminal CLI.
+
+## CLI
+
+```sh
 node bin/cli.mjs flags --json
-
-# Check installed configuration and OpenCode runtime evidence
-# This does not prove interception is active in the current Traycer chat.
-node bin/cli.mjs status
-
-# Change a shared flag; consumers that read this file see it on their next hook
 node bin/cli.mjs flags disable blockTranscriptPulls
 node bin/cli.mjs flags enable blockTranscriptPulls
-
-# Open http://127.0.0.1:4319 after starting the control panel
-npm run serve
+node bin/cli.mjs integrations
+node bin/cli.mjs events
+node bin/cli.mjs status
+node bin/cli.mjs audit
+node bin/cli.mjs proxy --port 4318
 ```
 
-The dashboard and CLI edit the shared flag file. They do not install interception
-into harnesses that have no token-guard integration. In particular, the OpenCode
-plugin does not intercept Codex requests merely because Codex is run in Traycer.
+`status` inspects installed configuration and historical runtime evidence; it
+cannot prove enforcement in the current chat. `integrations` explains the
+capabilities and gaps for each harness.
+
+## Enforcement boundaries
+
+- **OpenCode V2:** plugin hooks can intercept titles, compaction, context and tool
+  input when the plugin is loaded. The OpenCode command requires client support.
+- **Claude Code:** a configured `PreToolUse` hook can block selected tools and
+  rewrite supported tool inputs. It does not impose a global output token ceiling.
+- **Codex:** trace analysis and MCP controls are available. OpenCode/Claude adapters
+  do not intercept Codex calls.
+- **HTTP proxy:** payload controls apply only to requests explicitly routed through
+  it. Starting the proxy does not reconfigure providers or establish coverage.
+- **Traycer:** browser dashboard and compatible harness adapters/MCP controls are
+  supported. This repository does not modify Traycer's application binaries or add
+  a native Settings panel.
+
+Flags that block tools, reduce model effort or skip compaction change agent
+behavior and may affect task quality. No token-savings estimate is invented.
+
+## Development and verification
+
+```sh
+npm test
+npm run typecheck
+npm run test:ui
+npm --prefix ui run build
+npm run dev:ui
+```
+
+The suite covers API validation and persistence, localhost restrictions, bounded
+telemetry reads, adapter behavior, HTTP proxy fixtures and the MCP protocol.
+Browser tests use a temporary policy file and Chrome at `CHROME_PATH` (default on
+macOS: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`). Build the
+UI first.
+
+Some original installation checks use this machine's existing adapters and logs;
+they are labeled accordingly and are not portable runtime proof.

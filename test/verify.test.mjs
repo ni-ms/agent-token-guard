@@ -14,9 +14,10 @@ import opencodePlugin from "../plugins/opencode-v2/index.js";
 import { runFullTraceAudit } from "../src/analyzer.mjs";
 import { createFirewallProxy } from "../src/firewall-proxy.mjs";
 import { verifyInstalledOverrides } from "../src/installer.mjs";
+import { saveFlags } from "../src/flags.mjs";
 import { createDashboardServer } from "../src/web-server.mjs";
 
-test("1. Live machine installation: all 7 Claude Code, OpenCode V2, and Traycer guards are active", () => {
+test("1. Local configuration and historical runtime evidence checks pass", () => {
   const status = verifyInstalledOverrides();
   for (const check of status.checks) {
     assert.equal(
@@ -28,7 +29,7 @@ test("1. Live machine installation: all 7 Claude Code, OpenCode V2, and Traycer 
   assert.equal(status.allPassed, true);
 });
 
-test("2. Live Traycer & OpenCode V2 runtime telemetry proof: plugin is loaded and logging real session events", () => {
+test("2. Historical OpenCode telemetry contains plugin load and request events", () => {
   const logPath = join(homedir(), ".config", "opencode", "token-guard-events.jsonl");
   assert.equal(existsSync(logPath), true, "Expected token-guard-events.jsonl to exist");
 
@@ -147,6 +148,7 @@ test("4. Deterministic OpenCode V2 & Traycer plugin: short-circuits title/compac
     options: {
       auditLogPath,
       spillDir,
+      flagsPath: join(tmpDir, "flags.json"),
       skipCompactionLlm: true,
       maxOutputTokens: 16384,
     },
@@ -189,6 +191,16 @@ test("4. Deterministic OpenCode V2 & Traycer plugin: short-circuits title/compac
     const compactionEvent = { sessionID: "ses_1", messages: [], result: undefined };
     await registeredSessionHooks.compaction(compactionEvent);
     assert.ok(compactionEvent.result?.summary.includes("skipped by token policy"));
+    // Saved UI/MCP values override static plugin startup options on the next call.
+    saveFlags({ skipCompactionLlm: false, maxOutputTokens: 4096 }, mockCtx.options.flagsPath);
+    const resumedCompaction = { sessionID: "ses_1", messages: [] };
+    await registeredSessionHooks.compaction(resumedCompaction);
+    assert.equal(resumedCompaction.result, undefined);
+    const liveCap = { system: [], options: { maxTokens: 128000 } };
+    await registeredSessionHooks.context(liveCap);
+    assert.equal(liveCap.options.maxTokens, 4096);
+    saveFlags({ maxOutputTokens: 16384 }, mockCtx.options.flagsPath);
+
 
     // 4b. Context hook: strips silent_turn_reminder and clamps maxTokens from 128000 -> 16384
     const contextEvent = {
@@ -365,7 +377,7 @@ test("6. Multi-harness trace analyzer parses real Claude Code, OpenCode V2, and 
   assert.ok(audit.allFindings.length >= 4);
 });
 
-test("7. Live on-the-fly Feature Flag toggling via Web UI (/api/flags) and /token-guard command dynamically enables/disables guards without restart", async () => {
+test("7. API and mocked OpenCode command toggle hook behavior without restart", async () => {
   const tmpDir = mkdtempSync(join(tmpdir(), "tg-flags-test-"));
   const flagsPath = join(tmpDir, "token-guard-flags.json");
   const auditLogPath = join(tmpDir, "events.jsonl");

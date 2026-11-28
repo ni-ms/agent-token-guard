@@ -7,6 +7,7 @@
 //   agent-token-guard proxy [--port]                Start local HTTP LLM Firewall Proxy
 //   agent-token-guard serve [--port]                Start local Web Dashboard app with live Feature Flag toggles
 
+import { getIntegrationStatus, readGuardEvents } from "../src/integrations.mjs";
 import { runFullTraceAudit } from "../src/analyzer.mjs";
 import { createFirewallProxy } from "../src/firewall-proxy.mjs";
 import { DEFAULT_FLAGS, FLAG_DESCRIPTIONS, loadFlags, saveFlags } from "../src/flags.mjs";
@@ -34,10 +35,14 @@ if (cmd === "status") {
       console.log(`${tag} ${c.id} (${c.path})\n       ${c.detail}`);
     }
     console.log(
-      `\nOverall Status: ${res.allPassed ? "ALL GUARDS ACTIVE" : "CHECKS FAILED"}`
+      `\nOverall Status: ${res.allPassed ? "CONFIGURATION / EVIDENCE CHECKS PASSED" : "CHECKS FAILED"}`
     );
   }
   process.exit(res.allPassed ? 0 : 1);
+} else if (cmd === "integrations") {
+  console.log(JSON.stringify(getIntegrationStatus(), null, 2));
+} else if (cmd === "events") {
+  console.log(JSON.stringify({ events: readGuardEvents() }, null, 2));
 } else if (cmd === "flags") {
   const sub = (args[1] || "list").toLowerCase();
   const target = args[2];
@@ -49,7 +54,7 @@ if (cmd === "status") {
       const updates = {};
       for (const k of Object.keys(FLAG_DESCRIPTIONS)) updates[k] = val;
       flags = saveFlags(updates);
-    } else if (target in DEFAULT_FLAGS) {
+    } else if (Object.hasOwn(FLAG_DESCRIPTIONS, target)) {
       flags = saveFlags({ [target]: val });
     } else {
       console.error(`Unknown flag: ${target}`);
@@ -117,7 +122,7 @@ if (cmd === "status") {
   });
 } else {
   console.log(
-    "Usage: agent-token-guard <status|flags|audit|proxy|serve> [--json] [--port N]"
+    "Usage: agent-token-guard <status|integrations|events|flags|audit|proxy|serve> [--json] [--port N]"
   );
   process.exit(1);
 }
