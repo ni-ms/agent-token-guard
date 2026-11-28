@@ -1,13 +1,13 @@
 import {
-	existsSync,
-	readFileSync,
-	openSync,
-	readSync,
 	closeSync,
+	existsSync,
 	fstatSync,
+	openSync,
+	readFileSync,
+	readSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join, basename } from "node:path";
+import { basename, join } from "node:path";
 import { DEFAULT_FLAGS_PATH } from "./flags.mjs";
 
 function readJson(path) {
@@ -54,6 +54,10 @@ export function readGuardEvents({ home = homedir(), limit = 100 } = {}) {
 							"newChars",
 							"originalEffort",
 							"enforcedEffort",
+							"tokensSaved",
+							"savingsModel",
+							"originalModel",
+							"enforcedModel",
 						]) {
 							const value = event[key];
 							if (typeof value === "string") safe[key] = value.slice(0, 2000);

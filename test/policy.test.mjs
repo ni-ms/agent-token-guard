@@ -1,17 +1,17 @@
-import test from "node:test";
 import assert from "node:assert/strict";
 import {
+	existsSync,
+	mkdirSync,
 	mkdtempSync,
-	writeFileSync,
 	readFileSync,
 	rmSync,
-	mkdirSync,
-	existsSync,
+	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { saveFlags, readFlagState, validateFlags } from "../src/flags.mjs";
-import { readGuardEvents, getIntegrationStatus } from "../src/integrations.mjs";
+import { join } from "node:path";
+import test from "node:test";
+import { readFlagState, saveFlags, validateFlags } from "../src/flags.mjs";
+import { getIntegrationStatus, readGuardEvents } from "../src/integrations.mjs";
 
 test("corrupted stored flags are normalized; valid saves cannot preserve unknown or invalid values", () => {
 	const dir = mkdtempSync(join(tmpdir(), "tg-policy-"));

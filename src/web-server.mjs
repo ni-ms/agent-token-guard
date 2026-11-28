@@ -2,10 +2,14 @@
 // Exposes:
 //   GET  /api/flags   -> Read live feature flags (~/.config/opencode/token-guard-flags.json)
 //   POST /api/flags   -> Toggle feature flags on the fly (0 restart required)
+//   GET  /api/savings -> Estimated tokens/USD saved (?range=7d|30d|90d|all)
 //   GET  /api/report  -> Full trace audit + verification checks + live flags
 //   GET  /            -> Interactive Feature Flag & Trace Audit Web UI
 
+import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
+import { extname, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { runFullTraceAudit } from "./analyzer.mjs";
 import {
 	FLAG_DESCRIPTIONS,
@@ -14,11 +18,8 @@ import {
 	saveFlags,
 } from "./flags.mjs";
 import { verifyInstalledOverrides } from "./installer.mjs";
-
-import { existsSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { resolve, sep, extname } from "node:path";
 import { getIntegrationStatus, readGuardEvents } from "./integrations.mjs";
+import { summarizeSavings } from "./savings.mjs";
 
 const UI_ROOT = fileURLToPath(new URL("../ui/dist/", import.meta.url));
 
@@ -91,6 +92,12 @@ export function createDashboardServer({
 			}
 			if (pathname === "/api/events" && req.method === "GET") {
 				json(200, { events: readGuardEvents({ home }) });
+				return;
+			}
+			if (pathname === "/api/savings" && req.method === "GET") {
+				const range =
+					new URL(req.url, `http://${host}`).searchParams.get("range") || "30d";
+				json(200, summarizeSavings({ home, range }));
 				return;
 			}
 			if (pathname === "/api/report" && req.method === "GET") {

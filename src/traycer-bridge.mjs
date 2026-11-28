@@ -4,7 +4,7 @@
 // Exposes tools: get_status, get_flags, get_events, update_flags.
 
 import readline from "node:readline";
-import { readFlagState, saveFlags, FLAG_DESCRIPTIONS } from "./flags.mjs";
+import { FLAG_DESCRIPTIONS, readFlagState, saveFlags } from "./flags.mjs";
 import { getIntegrationStatus, readGuardEvents } from "./integrations.mjs";
 
 export const MCP_TOOLS = [

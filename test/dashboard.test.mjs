@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
-	mkdtempSync,
 	mkdirSync,
+	mkdtempSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -10,8 +10,8 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createDashboardServer } from "../src/web-server.mjs";
 import { DEFAULT_FLAGS } from "../src/flags.mjs";
+import { createDashboardServer } from "../src/web-server.mjs";
 
 async function setup(t) {
 	const root = mkdtempSync(join(tmpdir(), "token-guard-dashboard-"));

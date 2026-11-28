@@ -45,7 +45,7 @@ Below are configuration snippets for discovered provider formats to register
   "mcp": {
     "agent_token_guard": {
       "type": "local",
-      "command": ["node", "/Users/nikms/.traycer/epics/28215794-bc24-40b3-8aed-243cd014d029/agent-token-guard/bin/mcp.mjs"],
+      "command": ["node", "/Volumes/SanDisk/Projects/agent-token-guard/bin/mcp.mjs"],
       "environment": {
         "TOKEN_GUARD_FLAGS_PATH": "/Users/nikms/.config/opencode/token-guard-flags.json"
       }
@@ -62,7 +62,7 @@ Below are configuration snippets for discovered provider formats to register
     "agent_token_guard": {
       "command": "node",
       "args": [
-        "/Users/nikms/.traycer/epics/28215794-bc24-40b3-8aed-243cd014d029/agent-token-guard/bin/mcp.mjs"
+        "/Volumes/SanDisk/Projects/agent-token-guard/bin/mcp.mjs"
       ],
       "env": {
         "TOKEN_GUARD_FLAGS_PATH": "/Users/nikms/.config/opencode/token-guard-flags.json"
@@ -77,7 +77,7 @@ Below are configuration snippets for discovered provider formats to register
 ```toml
 [mcp_servers.agent_token_guard]
 command = "node"
-args = ["/Users/nikms/.traycer/epics/28215794-bc24-40b3-8aed-243cd014d029/agent-token-guard/bin/mcp.mjs"]
+args = ["/Volumes/SanDisk/Projects/agent-token-guard/bin/mcp.mjs"]
 
 [mcp_servers.agent_token_guard.env]
 TOKEN_GUARD_FLAGS_PATH = "/Users/nikms/.config/opencode/token-guard-flags.json"
