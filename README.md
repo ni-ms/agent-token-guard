@@ -15,7 +15,7 @@ Zero-dependency trace analyzer, auxiliary LLM request blocker plugin, and local 
    - Disables predictive background compaction (`compaction.background: false`, which otherwise starts summarizing 60,000 tokens before the context limit)
    - Routes maintenance agents (`title`, `compaction`, `summary`) to a free model (`opencode/big-pickle`)
    - Short-circuits `title` (and optionally `compaction`) hooks inside the OpenCode V2 server so **0 network tokens** are dispatched
-   - Logs all blocked/dispatched requests by `kind` (`primary`, `title`, `compaction`, `generate`) to `~/.config/opencode/token-guard-events.jsonl` and exposes `/token-guard`
+   - Logs all blocked/dispatched requests by `kind` (`primary`, `title`, `compaction`, `generate`) to `~/.config/opencode/token-guard-events.jsonl` and registers `/token-guard` in the OpenCode V2 command API
 
 3. **Traycer Multi-Agent (A2A) & Global Instruction Discipline**
    - Caps child handoff replies at `<=5` lines (status, file/artifact paths, check pass/fail, blockers) so verbose summaries never enter and compound inside the parent agent's prompt cache
@@ -41,3 +41,35 @@ npm run serve
 # Start the local HTTP LLM Firewall Proxy on http://127.0.0.1:4318
 npm run proxy
 ```
+
+## Traycer chat command availability
+
+`/token-guard` is registered by the **OpenCode V2 server plugin**. It is not
+installed as a universal Traycer slash command. Registration in OpenCode's
+`/api/command` response does not establish that Traycer's chat composer routes
+that command. Claude Code and Codex chats do not inherit OpenCode commands.
+If a chat says the command is unavailable, use the terminal CLI or dashboard.
+Sending the same slash text to the model again does not install a command.
+
+From this repository, run these in a terminal (or ask an agent with shell access
+to run them):
+
+```bash
+# Read the shared flag values without changing them
+node bin/cli.mjs flags --json
+
+# Check installed configuration and OpenCode runtime evidence
+# This does not prove interception is active in the current Traycer chat.
+node bin/cli.mjs status
+
+# Change a shared flag; consumers that read this file see it on their next hook
+node bin/cli.mjs flags disable blockTranscriptPulls
+node bin/cli.mjs flags enable blockTranscriptPulls
+
+# Open http://127.0.0.1:4319 after starting the control panel
+npm run serve
+```
+
+The dashboard and CLI edit the shared flag file. They do not install interception
+into harnesses that have no token-guard integration. In particular, the OpenCode
+plugin does not intercept Codex requests merely because Codex is run in Traycer.

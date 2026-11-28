@@ -288,7 +288,7 @@ export default {
             reason: "Blocked full transcript context dump",
           });
           throw new Error(
-            "Blocked by agent-token-guard (blockTranscriptPulls=true): pulling a full peer transcript via traycer_get_transcript bloats the parent prompt cache. Run `/token-guard disable blockTranscriptPulls` or toggle it in the UI to allow."
+            "Blocked by agent-token-guard (blockTranscriptPulls=true): pulling a full peer transcript via traycer_get_transcript bloats the parent prompt cache. Run `node bin/cli.mjs flags disable blockTranscriptPulls` from the agent-token-guard repository, or toggle it in the dashboard at http://127.0.0.1:4319 to allow."
           );
         }
       });
@@ -311,7 +311,7 @@ export default {
       });
     });
 
-    // 6. Register `/token-guard` slash command in OpenCode V2 & Traycer
+    // 6. Register in the OpenCode V2 command API; clients must support routing it.
     if (ctx?.command?.transform) {
       await ctx.command.transform((editor) => {
         editor.add({
